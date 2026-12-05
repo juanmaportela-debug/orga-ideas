@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bandeja de ideas</title>
+<style>
+:root{
+  --bg:#0e1014; --panel:#161920; --panel2:#1c2029; --line:#272c37; --text:#e9ebf1; --muted:#8a91a3;
+  --vibe:#ff8c42; --salud:#4cc9f0; --arte:#a970ff; --guita:#52d68a;
+  --alta:#ff6b5b; --media:#f5c044; --baja:#6b7385;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:#3b4252}
+
+/* header */
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px}
+h1{font-size:16px;margin:0;letter-spacing:.03em;font-weight:700}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.balance{display:flex;height:4px}
+.balance span{transition:flex .3s}
+
+/* layout */
+main{display:grid;grid-template-columns:330px 1fr;gap:14px;padding:14px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+
+/* inbox */
+.inbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;position:sticky;top:80px;max-height:calc(100vh - 96px)}
+@media (max-width:860px){.inbox{position:static;max-height:none}}
+.inbox h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;display:flex;justify-content:space-between}
+.capture{display:flex;gap:6px}
+.capture input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;outline:none}
+.capture input:focus{border-color:#4a5163}
+.hint{font-size:12px;color:var(--muted);margin:-4px 0 0}
+.hint code{background:var(--panel2);padding:0 4px;border-radius:4px}
+#inboxList{overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px;min-height:60px;border-radius:8px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px}
+.card .t{cursor:pointer;word-break:break-word}
+.row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.chip{font-size:12px;padding:2px 8px;border-radius:999px;background:transparent;color:var(--muted)}
+.chip.on{color:#111;border-color:transparent}
+.chip.on[data-v=alta]{background:var(--alta)}
+.chip.on[data-v=mediana]{background:var(--media)}
+.chip.on[data-v=baja]{background:var(--baja);color:var(--text)}
+.chip.on[data-v=chico],.chip.on[data-v=mediano],.chip.on[data-v=grande]{background:#c9cede}
+.sep{width:1px;background:var(--line);margin:0 3px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.catbtn{font-size:12px;padding:5px 6px;border-color:color-mix(in srgb,var(--c) 45%,transparent);color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent)}
+.catbtn:hover{background:color-mix(in srgb,var(--c) 20%,transparent)}
+.empty{color:var(--muted);font-size:13px;text-align:center;margin:14px 0}
+
+/* quadrants */
+#quads{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:640px){#quads{grid-template-columns:1fr}}
+.quad{--c:#888;min-height:300px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 30%,var(--line));border-top:4px solid var(--c);background:color-mix(in srgb,var(--c) 5%,var(--panel));padding:12px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
+.quad h3{margin:0 0 2px;font-size:15px;color:var(--c);display:flex;justify-content:space-between;align-items:baseline}
+.quad h3 small{color:var(--muted);font-weight:400;font-size:12px}
+.qhead-r{display:flex;align-items:center;gap:8px}
+.qbtn{padding:2px 8px;font-size:14px;line-height:1.2;color:var(--c);background:transparent;border-color:color-mix(in srgb,var(--c) 40%,transparent)}
+.qbtn:hover{background:color-mix(in srgb,var(--c) 15%,transparent)}
+.qnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.qnav button{font-size:12px;padding:3px 9px;color:var(--c);border-color:color-mix(in srgb,var(--c) 40%,transparent);background:transparent}
+#quads.full{grid-template-columns:1fr}
+#quads.full .quad{min-height:calc(100vh - 100px)}
+#quads.full .qcard{padding:10px 12px;font-size:16px}
+.qlist{display:flex;flex-direction:column;gap:6px;flex:1}
+.qcard{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--c) 20%,var(--panel2));color:color-mix(in srgb,var(--c) 35%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-left:3px solid var(--c);border-radius:8px;padding:7px 9px;cursor:pointer}
+.qcard:hover{background:color-mix(in srgb,var(--c) 30%,var(--panel2))}
+.qcard .t{flex:1;word-break:break-word}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:transparent;border:1px solid var(--baja)}
+.dot.alta{background:var(--alta);border-color:var(--alta)}
+.dot.mediana{background:var(--media);border-color:var(--media)}
+.dot.baja{background:var(--baja)}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px}
+.badge{font-size:12px}
+.drop{box-shadow:0 0 0 2px var(--c,#8a91a3) inset}
+#inboxList.drop{box-shadow:0 0 0 2px #8a91a3 inset}
+.dragging{opacity:.4}
+
+/* dialog */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:0;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog .dform{padding:16px;display:flex;flex-direction:column;gap:10px}
+dialog label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+dialog input,dialog textarea,dialog select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+dialog textarea{min-height:90px;resize:vertical}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (max-width:480px){.grid3{grid-template-columns:1fr}}
+.actions{display:flex;justify-content:space-between;gap:6px;margin-top:4px}
+.danger{color:var(--alta)}
+.primary{background:#e9ebf1;color:#111;border-color:transparent}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <h1>📥 Bandeja de ideas</h1>
+    <div class="tools">
+      <button id="exportBtn" title="Descargar backup JSON">⬇ Exportar</button>
+      <button id="importBtn" title="Cargar backup JSON">⬆ Importar</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+  <div class="balance" id="balance" title="Balance entre categorías"></div>
+</header>
+
+<main>
+  <section class="inbox">
+    <h2><span>Bandeja</span><span id="inboxCount">0</span></h2>
+    <div class="capture">
+      <input id="captureInput" placeholder="Tirá una idea y Enter…" aria-label="Nueva idea" autocomplete="off" enterkeyhint="done">
+      <button type="button" id="addBtn">+</button>
+    </div>
+    <p class="hint">Atajo: <code>#vibe</code> <code>#salud</code> <code>#arte</code> <code>#guita</code> la clasifica directo.</p>
+    <div id="inboxList" data-drop=""></div>
+  </section>
+
+  <section id="quads"></section>
+</main>
+
+<dialog id="dlg">
+  <div class="dform">
+    <label>Idea<input id="fTitle" required></label>
+    <label>Nota<textarea id="fNote" placeholder="Detalles, links, próximos pasos…"></textarea></label>
+    <div class="grid3">
+      <label>Categoría
+        <select id="fCat"></select>
+      </label>
+      <label>Prioridad
+        <select id="fPrio"><option value="">—</option><option value="alta">Alta</option><option value="mediana">Mediana</option><option value="baja">Baja</option></select>
+      </label>
+      <label>Esfuerzo
+        <select id="fEffort"><option value="">—</option><option value="chico">Chico</option><option value="mediano">Mediano</option><option value="grande">Grande</option></select>
+      </label>
+    </div>
+    <div class="actions">
+      <button type="button" class="danger" id="delBtn">Borrar</button>
+      <span style="display:flex;gap:6px">
+        <button type="button" id="cancelBtn">Cancelar</button>
+        <button type="button" class="primary" id="saveBtn">Guardar</button>
+      </span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const CATS = [
+  {id:'vibe',  name:'VibeCoding', icon:'💻'},
+  {id:'salud', name:'Salud',      icon:'🌿'},
+  {id:'arte',  name:'Arte',       icon:'🎨'},
+  {id:'guita', name:'Guita',      icon:'💰'}
+];
+const KEY = 'bandeja-ideas-v1';
+const $ = s => document.querySelector(s);
+
+let items = load();
+let focus = null; // categoría abierta en tamaño completo
+let editingId = null;
+
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KEY)) || [];
+    d.forEach(i => { if(i.prio === 'media') i.prio = 'mediana'; });
+    return d;
+  }catch(e){ return []; }
+}
+const PRIO_ORDER = {alta:0, mediana:1, baja:2};
+const EFFORT_ORDER = {chico:0, mediano:1, grande:2};
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(items)); }catch(e){} }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const find = id => items.find(i => i.id === id);
+
+function sortItems(a,b){
+  const pa = PRIO_ORDER[a.prio] ?? 3, pb = PRIO_ORDER[b.prio] ?? 3;
+  if(pa !== pb) return pa - pb;
+  const ea = EFFORT_ORDER[a.effort] ?? 3, eb = EFFORT_ORDER[b.effort] ?? 3;
+  if(ea !== eb) return ea - eb;
+  return b.created - a.created;
+}
+
+/* ---------- alta ---------- */
+function add(raw){
+  let t = raw.trim(); if(!t) return;
+  let cat = null;
+  const m = t.match(/(^|\s)#(vibecoding|vibe|salud|arte|guita)(?=\s|$)/i);
+  if(m){
+    const k = m[2].toLowerCase();
+    cat = k.startsWith('vibe') ? 'vibe' : k;
+    t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g,' ').trim();
+  }
+  if(!t) return;
+  items.unshift({id:uid(), title:t, note:'', cat, prio:null, effort:null, created:Date.now()});
+  save(); render();
+}
+
+/* ---------- render ---------- */
+function chips(field, i){
+  const opts = field === 'prio' ? ['alta','mediana','baja'] : ['chico','mediano','grande'];
+  return opts.map(v => `<button class="chip ${i[field]===v?'on':''}" data-act="${field}" data-v="${v}">${v}</button>`).join('');
+}
+const lbl = t => `<span class="tag" style="border:0;padding:0 4px 0 0">${t}:</span>`;
+function inboxCard(i){
+  return `<div class="card" draggable="true" data-id="${i.id}">
+    <div class="t" data-act="edit">${esc(i.title)}${i.note?' 📝':''}</div>
+    <div class="row">${lbl('prioridad')}${chips('prio',i)}</div>
+    <div class="row">${lbl('esfuerzo')}${chips('effort',i)}</div>
+    <div class="cats">${CATS.map(c=>`<button class="catbtn" style="--c:var(--${c.id})" data-act="cat" data-v="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div>
+  </div>`;
+}
+function qCard(i){
+  return `<div class="qcard" draggable="true" data-id="${i.id}" data-act="edit">
+    <span class="dot ${i.prio||''}" title="Prioridad: ${i.prio||'sin definir'}"></span>
+    <span class="t">${esc(i.title)}${i.note?' 📝':''}</span>
+    ${i.prio?`<span class="tag">${i.prio}</span>`:''}
+    ${i.effort?`<span class="tag">${i.effort}</span>`:''}
+  </div>`;
+}
+function render(){
+  const inbox = items.filter(i => !i.cat).sort((a,b)=>b.created-a.created);
+  $('#inboxCount').textContent = inbox.length;
+  $('#inboxList').innerHTML = inbox.length ? inbox.map(inboxCard).join('') : '<p class="empty">Bandeja vacía.</p>';
+
+  $('#quads').classList.toggle('full', !!focus);
+  const visible = focus ? CATS.filter(c => c.id === focus) : CATS;
+  $('#quads').innerHTML = visible.map(c => {
+    const shown = items.filter(i => i.cat === c.id).sort(sortItems);
+    const nav = focus ? `<div class="qnav">${CATS.filter(o => o.id !== c.id).map(o =>
+      `<button style="--c:var(--${o.id})" data-qf="${o.id}">${o.icon} ${o.name}</button>`).join('')}</div>` : '';
+    return `<div class="quad" style="--c:var(--${c.id})" data-drop="${c.id}">
+      ${nav}
+      <h3><span>${c.icon} ${c.name}</span>
+        <span class="qhead-r"><small>${shown.length}</small>
+        <button class="qbtn" data-qf="${focus ? '' : c.id}" title="${focus ? 'Volver a los 4 cuadrantes' : 'Ver en tamaño completo'}">${focus ? '⤡' : '⤢'}</button></span>
+      </h3>
+      <div class="qlist">${shown.length ? shown.map(qCard).join('') : '<p class="empty">—</p>'}</div>
+    </div>`;
+  }).join('');
+
+  const total = items.filter(i => i.cat).length;
+  $('#balance').innerHTML = CATS.map(c => {
+    const n = items.filter(i => i.cat === c.id).length;
+    return `<span style="flex:${total ? n : 1};background:var(--${c.id})" title="${c.name}: ${n}"></span>`;
+  }).join('');
+}
+
+/* ---------- eventos ---------- */
+function submitCapture(){
+  const inp = $('#captureInput');
+  add(inp.value); inp.value = ''; inp.focus();
+}
+$('#addBtn').addEventListener('click', submitCapture);
+$('#captureInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); submitCapture(); }
+});
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]'); if(!btn) return;
+  const holder = btn.closest('[data-id]'); if(!holder) return;
+  const it = find(holder.dataset.id); if(!it) return;
+  const act = btn.dataset.act, v = btn.dataset.v;
+  if(act === 'edit') return openEdit(it.id);
+  if(act === 'cat') it.cat = v;
+  if(act === 'prio') it.prio = it.prio === v ? null : v;
+  if(act === 'effort') it.effort = it.effort === v ? null : v;
+  save(); render();
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-qf]'); if(!b) return;
+  focus = b.dataset.qf || null;
+  render(); window.scrollTo({top:0});
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && focus && !$('#dlg').open){ focus = null; render(); }
+});
+
+/* drag & drop (escritorio) */
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest('[data-id]'); if(!el) return;
+  e.dataTransfer.setData('text/plain', el.dataset.id);
+  e.dataTransfer.effectAllowed = 'move';
+  el.classList.add('dragging');
+});
+document.addEventListener('dragend', e => {
+  e.target.closest?.('[data-id]')?.classList.remove('dragging');
+  document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+});
+document.addEventListener('dragover', e => {
+  const z = e.target.closest('[data-drop]'); if(!z) return;
+  e.preventDefault();
+  document.querySelectorAll('.drop').forEach(x => x !== z && x.classList.remove('drop'));
+  z.classList.add('drop');
+});
+document.addEventListener('drop', e => {
+  const z = e.target.closest('[data-drop]'); if(!z) return;
+  e.preventDefault();
+  const it = find(e.dataTransfer.getData('text/plain'));
+  if(it){ it.cat = z.dataset.drop || null; save(); render(); }
+});
+
+/* ---------- edición ---------- */
+$('#fCat').innerHTML = '<option value="">📥 Bandeja</option>' + CATS.map(c=>`<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+function openEdit(id){
+  const it = find(id); if(!it) return;
+  editingId = id;
+  $('#fTitle').value = it.title; $('#fNote').value = it.note || '';
+  $('#fCat').value = it.cat || ''; $('#fPrio').value = it.prio || ''; $('#fEffort').value = it.effort || '';
+  $('#dlg').showModal();
+}
+$('#saveBtn').addEventListener('click', () => {
+  const it = find(editingId); if(!it) return;
+  it.title = $('#fTitle').value.trim() || it.title;
+  it.note = $('#fNote').value.trim();
+  it.cat = $('#fCat').value || null;
+  it.prio = $('#fPrio').value || null;
+  it.effort = $('#fEffort').value || null;
+  save(); render(); $('#dlg').close();
+});
+$('#cancelBtn').onclick = () => $('#dlg').close();
+$('#delBtn').onclick = () => {
+  if(!confirm('¿Borrar esta idea?')) return;
+  items = items.filter(i => i.id !== editingId);
+  save(); render(); $('#dlg').close();
+};
+
+/* ---------- backup ---------- */
+$('#exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(items, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bandeja-ideas-${new Date().toISOString().slice(0,10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!Array.isArray(data)) throw 0;
+    if(!confirm(`Importar ${data.length} ideas y reemplazar las actuales?`)) return;
+    items = data.filter(i => i && i.id && i.title);
+    save(); render();
+  }catch(err){ alert('Archivo inválido'); }
+  e.target.value = '';
+};
+
+render();
+</script>
+</body>
+</html>
