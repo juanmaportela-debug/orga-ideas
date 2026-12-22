@@ -71,6 +71,13 @@ main{display:grid;grid-template-columns:330px 1fr;gap:14px;padding:14px;align-it
 #quads.full{grid-template-columns:1fr}
 #quads.full .quad{min-height:calc(100vh - 100px)}
 #quads.full .qcard{padding:10px 12px;font-size:16px}
+.st{flex:none;width:24px;height:24px;padding:0;border-radius:50%;font-size:16px;font-weight:700;line-height:1;display:grid;place-items:center;background:transparent;color:var(--c);border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent)}
+.st.proceso{background:color-mix(in srgb,var(--c) 30%,transparent)}
+.st.terminada{background:var(--c);color:#111;border-color:var(--c)}
+.tag.proceso{color:var(--c);border-color:var(--c)}
+.qcard.terminada{opacity:.55}
+.qcard.terminada .t{text-decoration:line-through}
+#hideDoneBtn.on{background:#e9ebf1;color:#111}
 .qlist{display:flex;flex-direction:column;gap:6px;flex:1}
 .qcard{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--c) 20%,var(--panel2));color:color-mix(in srgb,var(--c) 35%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-left:3px solid var(--c);border-radius:8px;padding:7px 9px;cursor:pointer}
 .qcard:hover{background:color-mix(in srgb,var(--c) 30%,var(--panel2))}
@@ -92,7 +99,7 @@ dialog .dform{padding:16px;display:flex;flex-direction:column;gap:10px}
 dialog label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 dialog input,dialog textarea,dialog select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 dialog textarea{min-height:90px;resize:vertical}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 @media (max-width:480px){.grid3{grid-template-columns:1fr}}
 .actions{display:flex;justify-content:space-between;gap:6px;margin-top:4px}
 .danger{color:var(--alta)}
@@ -105,6 +112,7 @@ dialog textarea{min-height:90px;resize:vertical}
   <div class="bar">
     <h1>📥 Bandeja de ideas</h1>
     <div class="tools">
+      <button id="hideDoneBtn" title="Mostrar u ocultar las tareas terminadas">✓ Ocultar terminadas</button>
       <button id="exportBtn" title="Descargar backup JSON">⬇ Exportar</button>
       <button id="importBtn" title="Cargar backup JSON">⬆ Importar</button>
       <input type="file" id="importFile" accept="application/json" hidden>
@@ -138,6 +146,9 @@ dialog textarea{min-height:90px;resize:vertical}
       <label>Prioridad
         <select id="fPrio"><option value="">—</option><option value="alta">Alta</option><option value="mediana">Mediana</option><option value="baja">Baja</option></select>
       </label>
+      <label>Estado
+        <select id="fStatus"><option value="">💡 Idea</option><option value="proceso">◐ Tarea en proceso</option><option value="terminada">✓ Tarea terminada</option></select>
+      </label>
       <label>Esfuerzo
         <select id="fEffort"><option value="">—</option><option value="chico">Chico</option><option value="mediano">Mediano</option><option value="grande">Grande</option></select>
       </label>
@@ -163,7 +174,12 @@ const KEY = 'bandeja-ideas-v1';
 const $ = s => document.querySelector(s);
 
 let items = load();
-let focus = null; // categoría abierta en tamaño completo
+let focus = null;
+let hideDone = false;
+try{ hideDone = localStorage.getItem(KEY + '-hideDone') === '1'; }catch(e){}
+const STATUS_NEXT = {'':'proceso', proceso:'terminada', terminada:''};
+const STATUS_ICON = {'':'', proceso:'◐', terminada:'✓'};
+const STATUS_TXT = {'':'idea', proceso:'en proceso', terminada:'terminada'}; // categoría abierta en tamaño completo
 let editingId = null;
 
 function load(){
@@ -181,6 +197,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const find = id => items.find(i => i.id === id);
 
 function sortItems(a,b){
+  const da = a.status === 'terminada' ? 1 : 0, db = b.status === 'terminada' ? 1 : 0;
+  if(da !== db) return da - db;
   const pa = PRIO_ORDER[a.prio] ?? 3, pb = PRIO_ORDER[b.prio] ?? 3;
   if(pa !== pb) return pa - pb;
   const ea = EFFORT_ORDER[a.effort] ?? 3, eb = EFFORT_ORDER[b.effort] ?? 3;
@@ -199,7 +217,7 @@ function add(raw){
     t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g,' ').trim();
   }
   if(!t) return;
-  items.unshift({id:uid(), title:t, note:'', cat, prio:null, effort:null, created:Date.now()});
+  items.unshift({id:uid(), title:t, note:'', cat, prio:null, effort:null, status:null, created:Date.now()});
   save(); render();
 }
 
@@ -218,9 +236,12 @@ function inboxCard(i){
   </div>`;
 }
 function qCard(i){
-  return `<div class="qcard" draggable="true" data-id="${i.id}" data-act="edit">
+  const st = i.status || '';
+  return `<div class="qcard ${st}" draggable="true" data-id="${i.id}" data-act="edit">
+    <button class="st ${st}" data-act="status" title="Estado: ${STATUS_TXT[st]} (tocá para cambiar)">${STATUS_ICON[st]}</button>
     <span class="dot ${i.prio||''}" title="Prioridad: ${i.prio||'sin definir'}"></span>
     <span class="t">${esc(i.title)}${i.note?' 📝':''}</span>
+    ${st === 'proceso' ? '<span class="tag proceso">en proceso</span>' : ''}
     ${i.prio?`<span class="tag">${i.prio}</span>`:''}
     ${i.effort?`<span class="tag">${i.effort}</span>`:''}
   </div>`;
@@ -233,13 +254,15 @@ function render(){
   $('#quads').classList.toggle('full', !!focus);
   const visible = focus ? CATS.filter(c => c.id === focus) : CATS;
   $('#quads').innerHTML = visible.map(c => {
-    const shown = items.filter(i => i.cat === c.id).sort(sortItems);
+    const inCat = items.filter(i => i.cat === c.id);
+    const doneN = inCat.filter(i => i.status === 'terminada').length;
+    const shown = inCat.filter(i => !(hideDone && i.status === 'terminada')).sort(sortItems);
     const nav = focus ? `<div class="qnav">${CATS.filter(o => o.id !== c.id).map(o =>
       `<button style="--c:var(--${o.id})" data-qf="${o.id}">${o.icon} ${o.name}</button>`).join('')}</div>` : '';
     return `<div class="quad" style="--c:var(--${c.id})" data-drop="${c.id}">
       ${nav}
       <h3><span>${c.icon} ${c.name}</span>
-        <span class="qhead-r"><small>${shown.length}</small>
+        <span class="qhead-r"><small>${inCat.length - doneN}${doneN ? ` · ✓${doneN}` : ''}</small>
         <button class="qbtn" data-qf="${focus ? '' : c.id}" title="${focus ? 'Volver a los 4 cuadrantes' : 'Ver en tamaño completo'}">${focus ? '⤡' : '⤢'}</button></span>
       </h3>
       <div class="qlist">${shown.length ? shown.map(qCard).join('') : '<p class="empty">—</p>'}</div>
@@ -270,6 +293,7 @@ document.addEventListener('click', e => {
   const act = btn.dataset.act, v = btn.dataset.v;
   if(act === 'edit') return openEdit(it.id);
   if(act === 'cat') it.cat = v;
+  if(act === 'status') it.status = STATUS_NEXT[it.status || ''] || null;
   if(act === 'prio') it.prio = it.prio === v ? null : v;
   if(act === 'effort') it.effort = it.effort === v ? null : v;
   save(); render();
@@ -314,7 +338,7 @@ function openEdit(id){
   const it = find(id); if(!it) return;
   editingId = id;
   $('#fTitle').value = it.title; $('#fNote').value = it.note || '';
-  $('#fCat').value = it.cat || ''; $('#fPrio').value = it.prio || ''; $('#fEffort').value = it.effort || '';
+  $('#fCat').value = it.cat || ''; $('#fPrio').value = it.prio || ''; $('#fStatus').value = it.status || ''; $('#fEffort').value = it.effort || '';
   $('#dlg').showModal();
 }
 $('#saveBtn').addEventListener('click', () => {
@@ -323,9 +347,20 @@ $('#saveBtn').addEventListener('click', () => {
   it.note = $('#fNote').value.trim();
   it.cat = $('#fCat').value || null;
   it.prio = $('#fPrio').value || null;
+  it.status = $('#fStatus').value || null;
   it.effort = $('#fEffort').value || null;
   save(); render(); $('#dlg').close();
 });
+function syncHideBtn(){
+  $('#hideDoneBtn').classList.toggle('on', hideDone);
+  $('#hideDoneBtn').textContent = hideDone ? '✓ Mostrar terminadas' : '✓ Ocultar terminadas';
+}
+$('#hideDoneBtn').onclick = () => {
+  hideDone = !hideDone;
+  try{ localStorage.setItem(KEY + '-hideDone', hideDone ? '1' : '0'); }catch(e){}
+  syncHideBtn(); render();
+};
+syncHideBtn();
 $('#cancelBtn').onclick = () => $('#dlg').close();
 $('#delBtn').onclick = () => {
   if(!confirm('¿Borrar esta idea?')) return;
